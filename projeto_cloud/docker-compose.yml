@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  # 1. O Banco de mensagens/fila (Broker)
+  redis:
+    image: redis:7-alpine
+    container_name: redis_broker
+    ports:
+      - "6379:6379"
+
+  # 2. A API construída com FastAPI
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: fastapi_backend
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+
+  # 3. O Worker do Celery que vai fazer as contas matemáticas
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: celery -A tasks.celery_app worker --loglevel=info
+    depends_on:
+      - redis
+      - backend
+
+  # 4. A Interface Web em Streamlit
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: streamlit_frontend
+    ports:
+      - "8501:8501"
+    depends_on:
+      - backend
